@@ -10,13 +10,21 @@ class AppController extends ChangeNotifier {
 
   List<Environment> environments = [];
   Map<String, int> storageByEnv = {};
+  Map<String, int> appsByEnv = {};
   int instanceCount = 0;
   EngineStatus engine = EngineStatus.unknown;
-  ThemeMode themeMode = ThemeMode.system;
+  ThemeMode themeMode = ThemeMode.dark;
   bool loading = true;
   String? error;
 
   int get totalStorage => storageByEnv.values.fold(0, (a, b) => a + b);
+
+  Environment? envById(String id) {
+    for (final e in environments) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
 
   Future<void> load() async {
     loading = true;
@@ -25,6 +33,7 @@ class AppController extends ChangeNotifier {
     try {
       environments = await _envService.list();
       instanceCount = await _envService.instanceCount();
+      appsByEnv = await _envService.instanceCountsByEnv();
       final usage = <String, int>{};
       for (final env in environments) {
         usage[env.id] = await _envService.storageUsage(env);
@@ -43,13 +52,18 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> createEnvironment(String name) async {
-    await _envService.create(name);
+  Future<void> createEnvironment(String name, {String icon = 'purple'}) async {
+    await _envService.create(name, icon: icon);
     await load();
   }
 
   Future<void> renameEnvironment(Environment env, String name) async {
     await _envService.rename(env, name);
+    await load();
+  }
+
+  Future<void> setEnvironmentIcon(Environment env, String icon) async {
+    await _envService.setIcon(env, icon);
     await load();
   }
 
@@ -60,6 +74,13 @@ class AppController extends ChangeNotifier {
 
   Future<void> clearCache(Environment env) async {
     await _envService.clearCache(env);
+    await load();
+  }
+
+  Future<void> clearAllCaches() async {
+    for (final env in environments) {
+      await _envService.clearCache(env);
+    }
     await load();
   }
 

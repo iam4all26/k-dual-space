@@ -6,6 +6,8 @@ import 'screens/app_library/app_library_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/environments/environments_screen.dart';
 import 'screens/settings/settings_screen.dart';
+import 'screens/tools/tools_screen.dart';
+import 'widgets/kui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,19 +73,24 @@ class _HomeShellState extends State<HomeShell> {
       DashboardScreen(controller: c, onOpenEnvironments: () => setState(() => index = 1)),
       EnvironmentsScreen(controller: c),
       AppLibraryScreen(controller: c),
+      ToolsScreen(controller: c),
       SettingsScreen(controller: c),
     ];
-    return Scaffold(
-      body: SafeArea(child: IndexedStack(index: index, children: pages)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => setState(() => index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.layers_outlined), selectedIcon: Icon(Icons.layers), label: 'Environments'),
-          NavigationDestination(icon: Icon(Icons.apps_outlined), selectedIcon: Icon(Icons.apps), label: 'Applications'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
-        ],
+    return KBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(child: IndexedStack(index: index, children: pages)),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: index,
+          onDestinationSelected: (i) => setState(() => index = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.layers_outlined), selectedIcon: Icon(Icons.layers), label: 'Environments'),
+            NavigationDestination(icon: Icon(Icons.apps_outlined), selectedIcon: Icon(Icons.apps), label: 'Apps'),
+            NavigationDestination(icon: Icon(Icons.build_outlined), selectedIcon: Icon(Icons.build), label: 'Tools'),
+            NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more_horiz), label: 'More'),
+          ],
+        ),
       ),
     );
   }

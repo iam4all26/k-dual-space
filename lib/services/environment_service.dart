@@ -36,7 +36,14 @@ class EnvironmentService {
     return (rows.first['c'] as int?) ?? 0;
   }
 
-  Future<Environment> create(String name) async {
+  Future<Map<String, int>> instanceCountsByEnv() async {
+    final db = await AppDatabase.instance.database;
+    final rows = await db.rawQuery(
+        'SELECT environment_id AS e, COUNT(*) AS c FROM app_instances GROUP BY environment_id');
+    return {for (final r in rows) r['e'] as String: (r['c'] as int?) ?? 0};
+  }
+
+  Future<Environment> create(String name, {String icon = 'purple'}) async {
     final db = await AppDatabase.instance.database;
     final rows = await db.query('environments', columns: ['id']);
     var maxNumber = 0;
@@ -54,7 +61,7 @@ class EnvironmentService {
     final env = Environment(
       id: id,
       name: name.trim().isEmpty ? 'Environment ${maxNumber + 1}' : name.trim(),
-      icon: 'layers',
+      icon: icon,
       status: 'stopped',
       storagePath: envDir.path,
       createdAt: now,
@@ -69,6 +76,16 @@ class EnvironmentService {
     await db.update(
       'environments',
       {'name': name.trim(), 'updated_at': DateTime.now().millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [env.id],
+    );
+  }
+
+  Future<void> setIcon(Environment env, String icon) async {
+    final db = await AppDatabase.instance.database;
+    await db.update(
+      'environments',
+      {'icon': icon, 'updated_at': DateTime.now().millisecondsSinceEpoch},
       where: 'id = ?',
       whereArgs: [env.id],
     );
