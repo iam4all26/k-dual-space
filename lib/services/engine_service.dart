@@ -151,9 +151,9 @@ class EngineService {
     }
   }
 
-  Future<String> captureLog() async {
+  Future<String> captureLog(int userId) async {
     try {
-      return (await _channel.invokeMethod<String>('captureLog')) ?? '';
+      return (await _channel.invokeMethod<String>('captureLog', {'userId': userId})) ?? '';
     } catch (e) {
       return 'Could not read the log: $e';
     }

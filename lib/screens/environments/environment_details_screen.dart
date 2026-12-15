@@ -216,7 +216,7 @@ class EnvironmentDetailsScreen extends StatelessWidget {
                   TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Close')),
                   TextButton(
                     onPressed: () async {
-                      final log = await controller.captureLog();
+                      final log = await controller.captureLog(env);
                       await Clipboard.setData(ClipboardData(text: log));
                       if (ctx.mounted) {
                         ScaffoldMessenger.of(ctx).showSnackBar(

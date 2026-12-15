@@ -226,7 +226,7 @@ class AppController extends ChangeNotifier {
 
   Future<GmsInfo> gmsInfo(Environment env) => _engine.gmsInfo(env.userId);
 
-  Future<String> captureLog() => _engine.captureLog();
+  Future<String> captureLog(Environment env) => _engine.captureLog(env.userId);
 
   Future<List<Map<String, dynamic>>> googleCheck(Environment env) => _engine.googleCheck(env.userId);
 
