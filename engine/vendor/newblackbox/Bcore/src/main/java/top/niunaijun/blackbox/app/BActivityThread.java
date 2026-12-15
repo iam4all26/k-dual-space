@@ -204,6 +204,14 @@ public class BActivityThread extends IBActivityThread.Stub {
 
     public Service createService(ServiceInfo serviceInfo, IBinder token) {
         if (!BActivityThread.currentActivityThread().isInit()) {
+            try {
+                if (BlackBoxCore.getBPackageManager().getPackageInfo(serviceInfo.packageName, 0, BActivityThread.getUserId()) == null) {
+                    Slog.w(TAG, "K-Dual: package " + serviceInfo.packageName + " is not installed for user "
+                            + BActivityThread.getUserId() + ", cannot bind " + serviceInfo.name);
+                    return null;
+                }
+            } catch (Throwable ignored) {
+            }
             BActivityThread.currentActivityThread().bindApplication(serviceInfo.packageName, serviceInfo.processName);
         }
         ClassLoader classLoader = BRLoadedApk.get(mBoundApplication.info).getClassLoader();

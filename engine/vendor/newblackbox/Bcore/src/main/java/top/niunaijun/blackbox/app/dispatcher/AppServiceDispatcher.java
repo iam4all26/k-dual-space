@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.IBinder;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -120,7 +121,7 @@ public class AppServiceDispatcher {
 
     public void onLowMemory() {
         if (mService.size() > 0) {
-            for (ServiceRecord record : mService.values()) {
+            for (ServiceRecord record : new ArrayList<>(mService.values())) {
                 try {
                     record.getService().onLowMemory();
                 } catch (Throwable e) {
@@ -133,7 +134,7 @@ public class AppServiceDispatcher {
 
     public void onTrimMemory(int level) {
         if (mService.size() > 0) {
-            for (ServiceRecord record : mService.values()) {
+            for (ServiceRecord record : new ArrayList<>(mService.values())) {
                 try {
                     record.getService().onTrimMemory(level);
                 } catch (Throwable e) {
