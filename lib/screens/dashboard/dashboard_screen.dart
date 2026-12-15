@@ -5,7 +5,7 @@ import '../../core/theme.dart';
 import '../../widgets/env_tile.dart';
 import '../../widgets/kui.dart';
 import '../environments/create_environment_screen.dart';
-import '../environments/environment_details_screen.dart';
+import '../environments/environment_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, required this.controller, required this.onOpenEnvironments});
@@ -141,7 +141,7 @@ class DashboardScreen extends StatelessWidget {
                       env: env,
                       controller: controller,
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => EnvironmentDetailsScreen(controller: controller, envId: env.id),
+                        builder: (_) => EnvironmentScreen(controller: controller, envId: env.id),
                       )),
                     ),
                   ),

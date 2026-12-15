@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_controller.dart';
 import '../../core/theme.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/kui.dart';
 
@@ -59,10 +60,7 @@ class AppLibraryScreen extends StatelessWidget {
                       },
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            backgroundColor: KColors.forEnv(env?.icon ?? 'purple').withValues(alpha: 0.3),
-                            child: Text(app.name.isEmpty ? '?' : app.name[0].toUpperCase()),
-                          ),
+                          AppIcon(packageName: app.packageName, name: app.name, size: 44),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

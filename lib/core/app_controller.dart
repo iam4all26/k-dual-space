@@ -108,6 +108,7 @@ class AppController extends ChangeNotifier {
   Future<InstallOutcome> installHostApp(Environment env, HostApp app) async {
     final outcome = await _engine.installHostApp(app.packageName, env.userId);
     if (outcome.success) {
+      EngineService.clearIconCache(app.packageName);
       await _envService.recordInstall(
         environmentId: env.id,
         packageName: app.packageName,
@@ -123,6 +124,7 @@ class AppController extends ChangeNotifier {
   Future<InstallOutcome> importApk(Environment env) async {
     final outcome = await _engine.importApk(env.userId);
     if (outcome.success && outcome.packageName.isNotEmpty) {
+      EngineService.clearIconCache(outcome.packageName);
       await _envService.recordInstall(
         environmentId: env.id,
         packageName: outcome.packageName,

@@ -1,6 +1,10 @@
 package com.kainuwa.dualspace.bridge
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import java.io.ByteArrayOutputStream
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
@@ -45,6 +49,7 @@ class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCal
         when (call.method) {
             "getStatus" -> background(result) { status() }
             "listHostApps" -> background(result) { listHostApps() }
+            "getAppIcon" -> background(result) { appIcon(requireNotNull(packageName)) }
             "createUser" -> background(result) {
                 BlackBoxCore.get().createUser(userId)
                 true
@@ -171,6 +176,7 @@ class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCal
             appInfo?.sourceDir = file.absolutePath
             appInfo?.publicSourceDir = file.absolutePath
             val label = appInfo?.loadLabel(pm)?.toString() ?: info.packageName
+            appInfo?.loadIcon(pm)?.let { saveIcon(info.packageName, it) }
 
             val outcome = BlackBoxCore.get().installPackageAsUser(file, userId)
             return resultMap(outcome, label, info.versionName).toMutableMap().apply {
@@ -179,6 +185,42 @@ class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCal
         } finally {
             file.delete()
         }
+    }
+
+    private fun iconFile(pkg: String): File {
+        val dir = File(activity.filesDir, "kdual_icons").apply { mkdirs() }
+        return File(dir, "$pkg.png")
+    }
+
+    private fun saveIcon(pkg: String, drawable: Drawable): ByteArray? = try {
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(Canvas(bitmap))
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        val bytes = out.toByteArray()
+        iconFile(pkg).writeBytes(bytes)
+        bytes
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun appIcon(pkg: String): ByteArray? {
+        val cached = iconFile(pkg)
+        if (cached.exists()) {
+            return try {
+                cached.readBytes()
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        val drawable = try {
+            activity.packageManager.getApplicationIcon(pkg)
+        } catch (_: Throwable) {
+            return null
+        }
+        return saveIcon(pkg, drawable)
     }
 
     companion object {

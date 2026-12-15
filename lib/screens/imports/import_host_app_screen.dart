@@ -4,6 +4,7 @@ import '../../core/app_controller.dart';
 import '../../core/theme.dart';
 import '../../models/environment.dart';
 import '../../services/engine_service.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/kui.dart';
 
@@ -98,10 +99,7 @@ class _ImportHostAppScreenState extends State<ImportHostAppScreen> {
                                       onTap: added ? null : () => _install(env, app),
                                       child: Row(
                                         children: [
-                                          CircleAvatar(
-                                            backgroundColor: KColors.violet.withValues(alpha: 0.3),
-                                            child: Text(app.name.isEmpty ? '?' : app.name[0].toUpperCase()),
-                                          ),
+                                          AppIcon(packageName: app.packageName, name: app.name, size: 44),
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Column(

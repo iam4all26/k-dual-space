@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 
 class EngineStatus {
@@ -61,6 +63,22 @@ class GmsInfo {
 /// android/app/src/main/kotlin/com/kainuwa/dualspace/bridge/EngineBridge.kt.
 class EngineService {
   static const MethodChannel _channel = MethodChannel('com.kainuwa.kdual/engine');
+
+  static final Map<String, Future<Uint8List?>> _icons = {};
+
+  /// App icon PNG bytes (cached). Returns null when no icon is available.
+  static Future<Uint8List?> iconFor(String packageName) =>
+      _icons.putIfAbsent(packageName, () => _loadIcon(packageName));
+
+  static void clearIconCache(String packageName) => _icons.remove(packageName);
+
+  static Future<Uint8List?> _loadIcon(String packageName) async {
+    try {
+      return await _channel.invokeMethod<Uint8List>('getAppIcon', {'packageName': packageName});
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<EngineStatus> status() async {
     try {

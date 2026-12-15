@@ -4,7 +4,7 @@ import '../../core/app_controller.dart';
 import '../../widgets/env_tile.dart';
 import '../../widgets/kui.dart';
 import 'create_environment_screen.dart';
-import 'environment_details_screen.dart';
+import 'environment_screen.dart';
 
 class EnvironmentsScreen extends StatelessWidget {
   const EnvironmentsScreen({super.key, required this.controller});
@@ -40,7 +40,7 @@ class EnvironmentsScreen extends StatelessWidget {
                     env: env,
                     controller: controller,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => EnvironmentDetailsScreen(controller: controller, envId: env.id),
+                      builder: (_) => EnvironmentScreen(controller: controller, envId: env.id),
                     )),
                   ),
                 ),

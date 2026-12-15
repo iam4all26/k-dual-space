@@ -4,6 +4,8 @@ import '../../core/app_controller.dart';
 import '../../core/theme.dart';
 import '../../models/app_instance.dart';
 import '../../models/environment.dart';
+import '../../widgets/app_icon.dart';
+import '../../services/engine_service.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/kui.dart';
 import '../imports/import_host_app_screen.dart';
@@ -106,10 +108,7 @@ class EnvironmentDetailsScreen extends StatelessWidget {
                 onTap: () => _launch(context, app),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      backgroundColor: KColors.forEnv(env.icon).withValues(alpha: 0.3),
-                      child: Text(app.name.isEmpty ? '?' : app.name[0].toUpperCase()),
-                    ),
+                    AppIcon(packageName: app.packageName, name: app.name, size: 44),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -178,7 +177,15 @@ class EnvironmentDetailsScreen extends StatelessWidget {
         _Row(
           icon: Icons.account_circle_outlined,
           title: 'Google Services',
-          trailing: const Icon(Icons.chevron_right),
+          trailing: FutureBuilder<GmsInfo>(
+            future: controller.gmsInfo(env),
+            builder: (context, snap) {
+              final info = snap.data;
+              if (info == null) return const Text('...');
+              if (!info.supported) return const Text('Not on phone');
+              return Text(info.installed ? 'Installed' : 'Not installed');
+            },
+          ),
           onTap: () {
             if (!controller.engine.available) return showEngineRequired(context);
             _installGms(context, env);
