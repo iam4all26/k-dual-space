@@ -19,6 +19,7 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
   late final TextEditingController nameController;
   String style = 'purple';
   bool saving = false;
+  bool copyGoogle = true;
 
   @override
   void initState() {
@@ -35,7 +36,7 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
   Future<void> _create() async {
     if (saving) return;
     setState(() => saving = true);
-    final problem = await widget.controller.createEnvironment(nameController.text, icon: style);
+    final problem = await widget.controller.createEnvironment(nameController.text, icon: style, addGoogle: copyGoogle);
     if (!mounted) return;
     if (problem != null) {
       setState(() => saving = false);
@@ -72,21 +73,19 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
             const SizedBox(height: 8),
             EnvColorGrid(selected: style, onSelect: (k) => setState(() => style = k)),
             const SizedBox(height: 20),
-            const GlassCard(
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, color: KColors.gold),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Google Play Store and Google services are added automatically so you can sign in with a real Google account. They are copied from this phone, so this takes a moment.',
-                    ),
-                  ),
-                ],
+            GlassCard(
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: copyGoogle,
+                onChanged: saving ? null : (v) => setState(() => copyGoogle = v),
+                title: const Text('Copy Google apps from this phone'),
+                subtitle: const Text(
+                  'On: Play Store and Google services are copied from your phone. Off: the environment starts without them, so you can import your own Google APKs with the APK button.',
+                ),
               ),
             ),
             const SizedBox(height: 28),
-            GradientButton(label: saving ? 'Creating and adding Google services...' : 'Create Now', onPressed: saving ? null : _create),
+            GradientButton(label: saving ? 'Creating...' : 'Create Now', onPressed: saving ? null : _create),
           ],
         ),
       ),

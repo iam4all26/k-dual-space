@@ -64,7 +64,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// Returns an error message, or null on success.
-  Future<String?> createEnvironment(String name, {String icon = 'purple'}) async {
+  Future<String?> createEnvironment(String name, {String icon = 'purple', bool addGoogle = true}) async {
     gmsNotice = null;
     final env = await _envService.create(name, icon: icon);
     String? problem;
@@ -74,7 +74,7 @@ class AppController extends ChangeNotifier {
         await _envService.delete(env);
         problem = 'The engine could not create this environment.';
       } else {
-        gmsNotice = await _setupGoogle(env);
+        if (addGoogle) gmsNotice = await _setupGoogle(env);
       }
     }
     await load();
