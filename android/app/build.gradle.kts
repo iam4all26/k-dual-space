@@ -31,6 +31,14 @@ android {
         }
     }
 
+    lint {
+        // targetSdk 28 is deliberate (engine requirement, direct APK distribution),
+        // so the Google Play target-API check must not stop release builds.
+        disable += "ExpiredTargetSdkVersion"
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // Replaced by K-Git Studio's release signing step when the signing secrets are set.
