@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/app_controller.dart';
 import '../../core/theme.dart';
@@ -213,6 +214,18 @@ class EnvironmentDetailsScreen extends StatelessWidget {
                 content: SingleChildScrollView(child: SelectableText(text, style: const TextStyle(fontSize: 12))),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Close')),
+                  TextButton(
+                    onPressed: () async {
+                      final log = await controller.captureLog();
+                      await Clipboard.setData(ClipboardData(text: log));
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(content: Text('Log copied (${log.isEmpty ? 0 : log.split('\n').length} lines). Paste it into the chat.')),
+                        );
+                      }
+                    },
+                    child: const Text('Copy log'),
+                  ),
                   FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reinstall Google')),
                 ],
               ),

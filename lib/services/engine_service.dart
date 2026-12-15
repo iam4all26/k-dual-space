@@ -151,6 +151,14 @@ class EngineService {
     }
   }
 
+  Future<String> captureLog() async {
+    try {
+      return (await _channel.invokeMethod<String>('captureLog')) ?? '';
+    } catch (e) {
+      return 'Could not read the log: $e';
+    }
+  }
+
   Future<bool> uninstallGms(int userId) => _bool('uninstallGms', {'userId': userId});
 
   Future<InstallOutcome> installGms(int userId) async => _install('installGms', {'userId': userId});

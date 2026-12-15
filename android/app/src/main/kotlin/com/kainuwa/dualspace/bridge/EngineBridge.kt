@@ -80,6 +80,15 @@ class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCal
                 )
             }
             "installGms" -> background(result) { resultMap(BlackBoxCore.get().installGms(userId), "Google services", null) }
+            "captureLog" -> background(result) {
+                val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "8000", "-v", "threadtime"))
+                val level = Regex("""^\S+\s+\S+\s+\d+\s+\d+\s+[EF]\s""")
+                val topic = Regex("anr|fatal|gms|vending|account|blackbox|niunaijun|dualspace|kdual|google", RegexOption.IGNORE_CASE)
+                proc.inputStream.bufferedReader().readLines()
+                    .filter { (level.containsMatchIn(it) && topic.containsMatchIn(it)) || it.contains("ANR in") }
+                    .takeLast(100)
+                    .joinToString("\n") { if (it.length > 170) it.substring(0, 170) else it }
+            }
             "uninstallGms" -> background(result) { BlackBoxCore.get().uninstallGms(userId) }
             "googleCheck" -> background(result) {
                 val pm = BlackBoxCore.getContext().packageManager

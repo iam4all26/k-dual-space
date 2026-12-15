@@ -89,13 +89,19 @@ class AppController extends ChangeNotifier {
       if (!info.supported) {
         return 'Google services are not installed on this phone, so none could be added to ${env.name}.';
       }
-      if (info.installed) {
-        await syncGoogleApps(env);
-        return null;
-      }
-      final r = await _engine.installGms(env.userId);
-      if (!r.success) {
-        return 'Google services could not be added: ${r.message.isEmpty ? 'unknown error' : r.message}. You can retry from the environment info screen.';
+      if (!info.installed) {
+        var r = await _engine.installGms(env.userId);
+        var now = await _engine.gmsInfo(env.userId);
+        if (!r.success || !now.installed) {
+          // One retry: the first attempt can run before the new environment is ready.
+          await _engine.uninstallGms(env.userId);
+          await Future<void>.delayed(const Duration(seconds: 2));
+          r = await _engine.installGms(env.userId);
+          now = await _engine.gmsInfo(env.userId);
+        }
+        if (!r.success || !now.installed) {
+          return 'Google services could not be added${r.message.isEmpty ? '' : ': ${r.message}'}. Open the environment info, then Google diagnostics, and tap Reinstall Google.';
+        }
       }
       await syncGoogleApps(env);
       return null;
@@ -219,6 +225,8 @@ class AppController extends ChangeNotifier {
   }
 
   Future<GmsInfo> gmsInfo(Environment env) => _engine.gmsInfo(env.userId);
+
+  Future<String> captureLog() => _engine.captureLog();
 
   Future<List<Map<String, dynamic>>> googleCheck(Environment env) => _engine.googleCheck(env.userId);
 
