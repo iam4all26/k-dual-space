@@ -80,6 +80,35 @@ class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCal
                 )
             }
             "installGms" -> background(result) { resultMap(BlackBoxCore.get().installGms(userId), "Google services", null) }
+            "uninstallGms" -> background(result) { BlackBoxCore.get().uninstallGms(userId) }
+            "googleCheck" -> background(result) {
+                val pm = BlackBoxCore.getContext().packageManager
+                val core = BlackBoxCore.get()
+                listOf(
+                    "com.google.android.gms",
+                    "com.google.android.gsf",
+                    "com.google.android.gsf.login",
+                    "com.android.vending",
+                ).map { pkg ->
+                    var hostVersion: String? = null
+                    var splits = 0
+                    var hostEnabled = true
+                    try {
+                        val info = pm.getPackageInfo(pkg, 0)
+                        hostVersion = info.versionName
+                        splits = info.applicationInfo?.splitSourceDirs?.size ?: 0
+                        hostEnabled = info.applicationInfo?.enabled ?: true
+                    } catch (e: Exception) {
+                    }
+                    mapOf(
+                        "package" to pkg,
+                        "hostVersion" to hostVersion,
+                        "splits" to splits,
+                        "hostEnabled" to hostEnabled,
+                        "inEnv" to core.isInstalled(pkg, userId),
+                    )
+                }
+            }
             else -> result.notImplemented()
         }
     }

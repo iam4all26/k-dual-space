@@ -220,6 +220,14 @@ class AppController extends ChangeNotifier {
 
   Future<GmsInfo> gmsInfo(Environment env) => _engine.gmsInfo(env.userId);
 
+  Future<List<Map<String, dynamic>>> googleCheck(Environment env) => _engine.googleCheck(env.userId);
+
+  /// Removes and re-adds Google services in one environment.
+  Future<InstallOutcome> reinstallGms(Environment env) async {
+    await _engine.uninstallGms(env.userId);
+    return installGms(env);
+  }
+
   Future<InstallOutcome> installGms(Environment env) async {
     final r = await _engine.installGms(env.userId);
     if (r.success) await syncGoogleApps(env);

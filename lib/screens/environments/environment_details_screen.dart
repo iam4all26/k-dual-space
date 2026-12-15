@@ -193,6 +193,37 @@ class EnvironmentDetailsScreen extends StatelessWidget {
           },
         ),
         _Row(
+          icon: Icons.bug_report_outlined,
+          title: 'Google diagnostics',
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            if (!controller.engine.available) return showEngineRequired(context);
+            final rows = await runWithProgress(context, 'Checking...', () => controller.googleCheck(env));
+            if (!context.mounted) return;
+            final text = rows.isEmpty
+                ? 'No data.'
+                : rows
+                    .map((r) =>
+                        '${r['package']}\n  phone: ${r['hostVersion'] ?? 'missing'}  splits: ${r['splits']}  enabled: ${r['hostEnabled']}\n  in this environment: ${r['inEnv']}')
+                    .join('\n\n');
+            final redo = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Google diagnostics'),
+                content: SingleChildScrollView(child: SelectableText(text, style: const TextStyle(fontSize: 12))),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Close')),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reinstall Google')),
+                ],
+              ),
+            );
+            if (redo == true && context.mounted) {
+              final o = await runWithProgress(context, 'Reinstalling Google services...', () => controller.reinstallGms(env));
+              if (context.mounted) showInstallOutcome(context, o, 'Google services reinstalled.');
+            }
+          },
+        ),
+        _Row(
           icon: Icons.palette_outlined,
           title: 'Change Icon & Color',
           trailing: const Icon(Icons.chevron_right),

@@ -142,6 +142,17 @@ class EngineService {
     }
   }
 
+  Future<List<Map<String, dynamic>>> googleCheck(int userId) async {
+    try {
+      final l = await _channel.invokeListMethod<Map>('googleCheck', {'userId': userId});
+      return [for (final m in l ?? <Map>[]) Map<String, dynamic>.from(m)];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<bool> uninstallGms(int userId) => _bool('uninstallGms', {'userId': userId});
+
   Future<InstallOutcome> installGms(int userId) async => _install('installGms', {'userId': userId});
 
   Future<bool> _bool(String method, Map<String, Object?> args) async {
