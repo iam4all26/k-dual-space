@@ -24,6 +24,13 @@ class EnvironmentScreen extends StatefulWidget {
 class _EnvironmentScreenState extends State<EnvironmentScreen> {
   String query = '';
 
+  @override
+  void initState() {
+    super.initState();
+    final env = widget.controller.envById(widget.envId);
+    if (env != null) widget.controller.syncGoogleApps(env);
+  }
+
   Future<void> _launch(AppInstance app) async {
     final ok = await widget.controller.launch(app);
     if (!ok && mounted) showMessage(context, 'Could not open ${app.name}.');
@@ -225,7 +232,7 @@ class _AddTile extends StatelessWidget {
             child: const Icon(Icons.add, size: 30),
           ),
           const SizedBox(height: 6),
-          Text('Installed apps', style: Theme.of(context).textTheme.bodySmall),
+          Text('Add', style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );

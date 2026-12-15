@@ -89,15 +89,37 @@ class AppController extends ChangeNotifier {
       if (!info.supported) {
         return 'Google services are not installed on this phone, so none could be added to ${env.name}.';
       }
-      if (info.installed) return null;
+      if (info.installed) {
+        await syncGoogleApps(env);
+        return null;
+      }
       final r = await _engine.installGms(env.userId);
       if (!r.success) {
         return 'Google services could not be added: ${r.message.isEmpty ? 'unknown error' : r.message}. You can retry from the environment info screen.';
       }
+      await syncGoogleApps(env);
       return null;
     } catch (e) {
       return 'Google services could not be added: $e';
     }
+  }
+
+  /// Makes the Play Store appear in the environment's app grid when Google services exist there.
+  Future<void> syncGoogleApps(Environment env) async {
+    try {
+      const pkg = 'com.android.vending';
+      if (instances.any((i) => i.environmentId == env.id && i.packageName == pkg)) return;
+      final info = await _engine.gmsInfo(env.userId);
+      if (!info.installed) return;
+      await _envService.recordInstall(
+        environmentId: env.id,
+        packageName: pkg,
+        name: 'Play Store',
+        version: null,
+        source: 'google',
+      );
+      await load();
+    } catch (_) {}
   }
 
   Future<void> loadHostApps({bool force = false}) async {
@@ -198,7 +220,11 @@ class AppController extends ChangeNotifier {
 
   Future<GmsInfo> gmsInfo(Environment env) => _engine.gmsInfo(env.userId);
 
-  Future<InstallOutcome> installGms(Environment env) => _engine.installGms(env.userId);
+  Future<InstallOutcome> installGms(Environment env) async {
+    final r = await _engine.installGms(env.userId);
+    if (r.success) await syncGoogleApps(env);
+    return r;
+  }
 
   void setThemeMode(ThemeMode mode) {
     themeMode = mode;
