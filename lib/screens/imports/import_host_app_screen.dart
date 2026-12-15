@@ -95,6 +95,7 @@ class _ImportHostAppScreenState extends State<ImportHostAppScreen> {
                                     final app = shown[i];
                                     final added = already.contains(app.packageName);
                                     return GlassCard(
+                                      glow: KColors.forEnv(env.icon),
                                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                       onTap: added ? null : () => _install(env, app),
                                       child: Row(

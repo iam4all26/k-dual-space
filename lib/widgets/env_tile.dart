@@ -15,10 +15,12 @@ class EnvTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final color = KColors.forEnv(env.icon);
     final apps = controller.appsByEnv[env.id] ?? 0;
     final size = formatBytes(controller.storageByEnv[env.id] ?? 0);
     return GlassCard(
       onTap: onTap,
+      glow: color,
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
@@ -37,10 +39,13 @@ class EnvTile extends StatelessWidget {
               ],
             ),
           ),
-          IconButton.filled(
-            style: IconButton.styleFrom(backgroundColor: KColors.violet.withValues(alpha: 0.35)),
-            onPressed: onTap,
-            icon: const Icon(Icons.chevron_right),
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.35),
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 12)],
+            ),
+            child: IconButton(onPressed: onTap, icon: const Icon(Icons.chevron_right)),
           ),
         ],
       ),

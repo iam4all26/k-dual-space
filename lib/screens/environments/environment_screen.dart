@@ -75,41 +75,24 @@ class _EnvironmentScreenState extends State<EnvironmentScreen> {
     );
   }
 
-  void _addApp(Environment env) {
+  void _addInstalled(Environment env) {
     if (!widget.controller.engine.available) {
       showEngineRequired(context);
       return;
     }
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.phone_android),
-              title: const Text('Import installed app'),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ImportHostAppScreen(controller: widget.controller, envId: env.id),
-                ));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.folder_open_outlined),
-              title: const Text('Import APK file'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                final outcome = await widget.controller.importApk(env);
-                if (!mounted) return;
-                showInstallOutcome(context, outcome, 'App added to ${env.name}.');
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ImportHostAppScreen(controller: widget.controller, envId: env.id),
+    ));
+  }
+
+  Future<void> _addApk(Environment env) async {
+    if (!widget.controller.engine.available) {
+      showEngineRequired(context);
+      return;
+    }
+    final outcome = await widget.controller.importApk(env);
+    if (!mounted) return;
+    showInstallOutcome(context, outcome, 'App added to ${env.name}.');
   }
 
   @override
@@ -144,6 +127,11 @@ class _EnvironmentScreenState extends State<EnvironmentScreen> {
                 ],
               ),
               actions: [
+                TextButton.icon(
+                  onPressed: () => _addApk(env),
+                  icon: const Icon(Icons.android, size: 18),
+                  label: const Text('APK', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
                 IconButton(
                   tooltip: 'Environment info',
                   icon: const Icon(Icons.info_outline),
@@ -176,7 +164,7 @@ class _EnvironmentScreenState extends State<EnvironmentScreen> {
                     ),
                     itemCount: apps.length + 1,
                     itemBuilder: (context, i) {
-                      if (i == apps.length) return _AddTile(onTap: () => _addApp(env));
+                      if (i == apps.length) return _AddTile(onTap: () => _addInstalled(env));
                       final app = apps[i];
                       return InkWell(
                         borderRadius: BorderRadius.circular(16),
@@ -184,7 +172,7 @@ class _EnvironmentScreenState extends State<EnvironmentScreen> {
                         onLongPress: () => _appMenu(env, app),
                         child: Column(
                           children: [
-                            AppIcon(packageName: app.packageName, name: app.name, size: 60),
+                            AppIcon(packageName: app.packageName, name: app.name, size: 60, glow: KColors.forEnv(env.icon)),
                             const SizedBox(height: 6),
                             Text(app.name,
                                 maxLines: 2,
@@ -222,14 +210,22 @@ class _AddTile extends StatelessWidget {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: KColors.violet.withValues(alpha: 0.2),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [KColors.violetLight.withValues(alpha: 0.45), KColors.violetDeep.withValues(alpha: 0.25)],
+              ),
               borderRadius: BorderRadius.circular(60 * 0.24),
-              border: Border.all(color: KColors.violetLight.withValues(alpha: 0.6)),
+              border: Border.all(color: KColors.violetLight.withValues(alpha: 0.7)),
+              boxShadow: [
+                BoxShadow(color: KColors.violet.withValues(alpha: 0.5), blurRadius: 16),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 4)),
+              ],
             ),
             child: const Icon(Icons.add, size: 30),
           ),
           const SizedBox(height: 6),
-          Text('Add App', style: Theme.of(context).textTheme.bodySmall),
+          Text('Installed apps', style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );

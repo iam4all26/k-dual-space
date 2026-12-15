@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_controller.dart';
 import '../../core/theme.dart';
+import '../../widgets/color_picker.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/kui.dart';
 
@@ -41,7 +42,10 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
       showMessage(context, problem);
       return;
     }
+    final notice = widget.controller.gmsNotice;
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
+    if (notice != null) messenger.showSnackBar(SnackBar(content: Text(notice), duration: const Duration(seconds: 8)));
   }
 
   @override
@@ -66,28 +70,7 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
             const SizedBox(height: 20),
             Text('Icon & Color', style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                for (final key in KColors.envStyles)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: GestureDetector(
-                      onTap: () => setState(() => style = key),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: style == key ? Colors.white : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        child: EnvBadge(styleKey: key, size: 56),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            EnvColorGrid(selected: style, onSelect: (k) => setState(() => style = k)),
             const SizedBox(height: 20),
             const GlassCard(
               child: Row(
@@ -96,14 +79,14 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'You can install Google services into an environment from its details screen after it is created.',
+                      'Google Play Store and Google services are added automatically so you can sign in with a real Google account. They are copied from this phone, so this takes a moment.',
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 28),
-            GradientButton(label: saving ? 'Creating...' : 'Create Now', onPressed: _create),
+            GradientButton(label: saving ? 'Creating and adding Google services...' : 'Create Now', onPressed: saving ? null : _create),
           ],
         ),
       ),

@@ -17,6 +17,9 @@ class AppController extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.dark;
   bool loading = true;
   String? error;
+  String? gmsNotice;
+  List<HostApp> hostApps = [];
+  bool hostAppsLoaded = false;
 
   int get instanceCount => instances.length;
   int get totalStorage => storageByEnv.values.fold(0, (a, b) => a + b);
@@ -62,6 +65,7 @@ class AppController extends ChangeNotifier {
 
   /// Returns an error message, or null on success.
   Future<String?> createEnvironment(String name, {String icon = 'purple'}) async {
+    gmsNotice = null;
     final env = await _envService.create(name, icon: icon);
     String? problem;
     if (engine.available) {
@@ -69,10 +73,42 @@ class AppController extends ChangeNotifier {
       if (!ok) {
         await _envService.delete(env);
         problem = 'The engine could not create this environment.';
+      } else {
+        gmsNotice = await _setupGoogle(env);
       }
     }
     await load();
     return problem;
+  }
+
+  /// Installs Google services (Play Store, Play services, Services Framework)
+  /// into a new environment. They are copied from this phone, so the phone must have them.
+  Future<String?> _setupGoogle(Environment env) async {
+    try {
+      final info = await _engine.gmsInfo(env.userId);
+      if (!info.supported) {
+        return 'Google services are not installed on this phone, so none could be added to ${env.name}.';
+      }
+      if (info.installed) return null;
+      final r = await _engine.installGms(env.userId);
+      if (!r.success) {
+        return 'Google services could not be added: ${r.message.isEmpty ? 'unknown error' : r.message}. You can retry from the environment info screen.';
+      }
+      return null;
+    } catch (e) {
+      return 'Google services could not be added: $e';
+    }
+  }
+
+  Future<void> loadHostApps({bool force = false}) async {
+    if (hostAppsLoaded && !force) return;
+    try {
+      hostApps = await _engine.listHostApps();
+    } catch (_) {
+      hostApps = [];
+    }
+    hostAppsLoaded = true;
+    notifyListeners();
   }
 
   Future<void> renameEnvironment(Environment env, String name) async {

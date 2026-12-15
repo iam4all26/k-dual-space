@@ -6,6 +6,7 @@ import '../../models/app_instance.dart';
 import '../../models/environment.dart';
 import '../../widgets/app_icon.dart';
 import '../../services/engine_service.dart';
+import '../../widgets/color_picker.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/kui.dart';
 import '../imports/import_host_app_screen.dart';
@@ -196,8 +197,8 @@ class EnvironmentDetailsScreen extends StatelessWidget {
           title: 'Change Icon & Color',
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
-            final next = KColors.envStyles[(KColors.envStyles.indexOf(env.icon) + 1) % KColors.envStyles.length];
-            await controller.setEnvironmentIcon(env, next);
+            final next = await pickEnvColor(context, env.icon);
+            if (next != null) await controller.setEnvironmentIcon(env, next);
           },
         ),
         _Row(

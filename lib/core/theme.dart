@@ -12,19 +12,78 @@ class KColors {
   static const Color blue = Color(0xFF38BDF8);
   static const Color danger = Color(0xFFEF4444);
 
-  /// Environment style keys stored in environments.icon.
-  static const List<String> envStyles = ['purple', 'gold', 'blue'];
+  static const Color gloss = Color(0xFFFFFFFF);
+
+  /// 50 environment colours. Keys are stored in environments.icon.
+  /// 'purple', 'gold' and 'blue' are the original three and keep working.
+  static const List<EnvColor> envPalette = [
+    EnvColor('purple', Color(0xFF8B5CF6)),
+    EnvColor('gold', Color(0xFFFBBF24)),
+    EnvColor('blue', Color(0xFF38BDF8)),
+    EnvColor('rose', Color(0xFFF43F5E)),
+    EnvColor('pink', Color(0xFFEC4899)),
+    EnvColor('fuchsia', Color(0xFFD946EF)),
+    EnvColor('magenta', Color(0xFFC026D3)),
+    EnvColor('red', Color(0xFFEF4444)),
+    EnvColor('crimson', Color(0xFFDC2626)),
+    EnvColor('orange', Color(0xFFF97316)),
+    EnvColor('amber', Color(0xFFF59E0B)),
+    EnvColor('yellow', Color(0xFFEAB308)),
+    EnvColor('lime', Color(0xFF84CC16)),
+    EnvColor('green', Color(0xFF22C55E)),
+    EnvColor('emerald', Color(0xFF10B981)),
+    EnvColor('teal', Color(0xFF14B8A6)),
+    EnvColor('cyan', Color(0xFF06B6D4)),
+    EnvColor('sky', Color(0xFF0EA5E9)),
+    EnvColor('azure', Color(0xFF3B82F6)),
+    EnvColor('indigo', Color(0xFF6366F1)),
+    EnvColor('violet2', Color(0xFF7C3AED)),
+    EnvColor('plum', Color(0xFFA21CAF)),
+    EnvColor('coral', Color(0xFFFB7185)),
+    EnvColor('peach', Color(0xFFFDBA74)),
+    EnvColor('mint', Color(0xFF6EE7B7)),
+    EnvColor('aqua', Color(0xFF5EEAD4)),
+    EnvColor('ice', Color(0xFF7DD3FC)),
+    EnvColor('lavender', Color(0xFFC4B5FD)),
+    EnvColor('orchid', Color(0xFFE879F9)),
+    EnvColor('blush', Color(0xFFF9A8D4)),
+    EnvColor('salmon', Color(0xFFFCA5A5)),
+    EnvColor('tangerine', Color(0xFFFB923C)),
+    EnvColor('honey', Color(0xFFFCD34D)),
+    EnvColor('chartreuse', Color(0xFFBEF264)),
+    EnvColor('jade', Color(0xFF34D399)),
+    EnvColor('forest', Color(0xFF16A34A)),
+    EnvColor('ocean', Color(0xFF0369A1)),
+    EnvColor('navy', Color(0xFF1D4ED8)),
+    EnvColor('royal', Color(0xFF4338CA)),
+    EnvColor('grape', Color(0xFF7E22CE)),
+    EnvColor('berry', Color(0xFFBE185D)),
+    EnvColor('wine', Color(0xFF9F1239)),
+    EnvColor('rust', Color(0xFFC2410C)),
+    EnvColor('bronze', Color(0xFFB45309)),
+    EnvColor('olive', Color(0xFF65A30D)),
+    EnvColor('turquoise', Color(0xFF2DD4BF)),
+    EnvColor('steel', Color(0xFF64748B)),
+    EnvColor('slate', Color(0xFF94A3B8)),
+    EnvColor('silver', Color(0xFFCBD5E1)),
+    EnvColor('sunset', Color(0xFFFF7849)),
+  ];
+
+  static final List<String> envStyles = [for (final c in envPalette) c.key];
 
   static Color forEnv(String key) {
-    switch (key) {
-      case 'gold':
-        return gold;
-      case 'blue':
-        return blue;
-      default:
-        return violet;
+    for (final c in envPalette) {
+      if (c.key == key) return c.color;
     }
+    return violet;
   }
+}
+
+class EnvColor {
+  const EnvColor(this.key, this.color);
+
+  final String key;
+  final Color color;
 }
 
 class KTheme {
