@@ -589,6 +589,13 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     args[i] = null;
                 }
             }
+            // K-Dual: the real broadcastIntent takes the target user as its last int argument.
+            // The engine passes USER_ALL (-1) through, and the system denies it because this host
+            // app has no INTERACT_ACROSS_USERS_FULL. Use the host's own user instead.
+            if (args.length > 0 && args[args.length - 1] instanceof Integer
+                    && ((Integer) args[args.length - 1]) == -1) {
+                args[args.length - 1] = android.os.Process.myUid() / 100000;
+            }
             return method.invoke(who, args);
         }
 
