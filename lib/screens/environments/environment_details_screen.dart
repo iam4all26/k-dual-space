@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_controller.dart';
 import '../../core/theme.dart';
+import '../../models/app_instance.dart';
 import '../../models/environment.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/kui.dart';
+import '../imports/import_host_app_screen.dart';
 
 class EnvironmentDetailsScreen extends StatelessWidget {
   const EnvironmentDetailsScreen({super.key, required this.controller, required this.envId});
@@ -31,9 +33,43 @@ class EnvironmentDetailsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _launch(BuildContext context, AppInstance app) async {
+    final ok = await controller.launch(app);
+    if (!ok && context.mounted) showMessage(context, 'Could not open ${app.name}.');
+  }
+
+  Future<void> _importApk(BuildContext context, Environment env) async {
+    final outcome = await controller.importApk(env);
+    if (!context.mounted) return;
+    showInstallOutcome(context, outcome, 'App added to ${env.name}.');
+  }
+
+  Future<void> _installGms(BuildContext context, Environment env) async {
+    final info = await controller.gmsInfo(env);
+    if (!context.mounted) return;
+    if (!info.supported) {
+      showMessage(context, 'Google services are not available on this phone.');
+      return;
+    }
+    if (info.installed) {
+      showMessage(context, 'Google services are already installed in this environment.');
+      return;
+    }
+    final ok = await confirmAction(
+      context,
+      title: 'Install Google services?',
+      message: 'This copies the Google apps from your phone into ${env.name}. Sign-in may not work on every phone.',
+      action: 'Install',
+    );
+    if (!ok || !context.mounted) return;
+    final outcome = await runWithProgress(context, 'Installing Google services...', () => controller.installGms(env));
+    if (!context.mounted) return;
+    showInstallOutcome(context, outcome, 'Google services installed.');
+  }
+
   Widget _body(BuildContext context, Environment env) {
     final theme = Theme.of(context);
-    final apps = controller.appsByEnv[env.id] ?? 0;
+    final apps = controller.instancesOf(env.id);
     final size = formatBytes(controller.storageByEnv[env.id] ?? 0);
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -47,32 +83,106 @@ class EnvironmentDetailsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(env.name, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                  Text(env.id, style: theme.textTheme.bodySmall),
+                  Text('${env.id}  |  $size', style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 20),
-        _Row(
-          icon: Icons.play_arrow_rounded,
-          title: 'Launch Environment',
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => showEngineRequired(context),
+        Text('Apps', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        if (apps.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('No apps in this environment yet.'),
+          )
+        else
+          for (final app in apps)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GlassCard(
+                padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+                onTap: () => _launch(context, app),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: KColors.forEnv(env.icon).withValues(alpha: 0.3),
+                      child: Text(app.name.isEmpty ? '?' : app.name[0].toUpperCase()),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(app.packageName,
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _launch(context, app),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                    ),
+                    PopupMenuButton<String>(
+                      onSelected: (a) async {
+                        if (a == 'stop') {
+                          await controller.stopApp(app);
+                        } else if (a == 'clear') {
+                          final ok = await confirmAction(context,
+                              title: 'Clear data?',
+                              message: 'This erases ${app.name} data inside ${env.name} only.',
+                              action: 'Clear');
+                          if (ok) await controller.clearAppData(app);
+                        } else if (a == 'remove') {
+                          final ok = await confirmAction(context,
+                              title: 'Remove ${app.name}?',
+                              message: 'This removes the app and its data from ${env.name} only.',
+                              action: 'Remove');
+                          if (ok) await controller.uninstallApp(app);
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'stop', child: Text('Stop')),
+                        PopupMenuItem(value: 'clear', child: Text('Clear data')),
+                        PopupMenuItem(value: 'remove', child: Text('Remove')),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        const SizedBox(height: 8),
+        GradientButton(
+          label: 'Import installed app',
+          icon: Icons.phone_android,
+          onPressed: () {
+            if (!controller.engine.available) return showEngineRequired(context);
+            Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ImportHostAppScreen(controller: controller, envId: env.id),
+            ));
+          },
         ),
-        _Row(icon: Icons.apps, title: 'Installed Apps', trailing: Text('$apps apps')),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () {
+            if (!controller.engine.available) return showEngineRequired(context);
+            _importApk(context, env);
+          },
+          icon: const Icon(Icons.folder_open_outlined),
+          label: const Text('Import APK file'),
+        ),
+        const SizedBox(height: 20),
         _Row(icon: Icons.storage_outlined, title: 'Storage Usage', trailing: Text(size)),
         _Row(
           icon: Icons.account_circle_outlined,
-          title: 'Google Account',
-          trailing: const Text('Needs engine'),
-          onTap: () => showEngineRequired(context),
-        ),
-        _Row(
-          icon: Icons.backup_outlined,
-          title: 'Backup & Restore',
+          title: 'Google Services',
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => showEngineRequired(context),
+          onTap: () {
+            if (!controller.engine.available) return showEngineRequired(context);
+            _installGms(context, env);
+          },
         ),
         _Row(
           icon: Icons.palette_outlined,
@@ -98,9 +208,7 @@ class EnvironmentDetailsScreen extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
             await controller.clearCache(env);
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cache cleared.')));
-            }
+            if (context.mounted) showMessage(context, 'Cache cleared.');
           },
         ),
         _Row(
@@ -112,7 +220,7 @@ class EnvironmentDetailsScreen extends StatelessWidget {
             final ok = await confirmAction(
               context,
               title: 'Delete ${env.name}?',
-              message: 'This removes the environment and everything stored in it. Other environments are not affected.',
+              message: 'This removes the environment, its apps and everything stored in it. Other environments are not affected.',
             );
             if (ok) {
               await controller.deleteEnvironment(env);
@@ -147,7 +255,10 @@ class _Row extends StatelessWidget {
             Icon(icon, color: color ?? KColors.violetLight),
             const SizedBox(width: 14),
             Expanded(child: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: color))),
-            DefaultTextStyle.merge(style: TextStyle(color: color), child: IconTheme.merge(data: IconThemeData(color: color), child: trailing)),
+            DefaultTextStyle.merge(
+              style: TextStyle(color: color),
+              child: IconTheme.merge(data: IconThemeData(color: color), child: trailing),
+            ),
           ],
         ),
       ),

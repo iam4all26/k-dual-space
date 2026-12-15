@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/app_controller.dart';
 import '../core/theme.dart';
 import '../models/environment.dart';
-import 'dialogs.dart';
 import 'kui.dart';
 
 class EnvTile extends StatelessWidget {
@@ -29,27 +28,10 @@ class EnvTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(env.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                    ),
-                    if (env.status == 'running') ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text('Active', style: TextStyle(fontSize: 11, color: Colors.greenAccent)),
-                      ),
-                    ],
-                  ],
-                ),
+                Text(env.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text('${env.id}  |  $apps apps  |  $size', style: theme.textTheme.bodySmall),
               ],
@@ -57,8 +39,8 @@ class EnvTile extends StatelessWidget {
           ),
           IconButton.filled(
             style: IconButton.styleFrom(backgroundColor: KColors.violet.withValues(alpha: 0.35)),
-            onPressed: () => showEngineRequired(context),
-            icon: const Icon(Icons.play_arrow_rounded),
+            onPressed: onTap,
+            icon: const Icon(Icons.chevron_right),
           ),
         ],
       ),

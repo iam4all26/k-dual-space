@@ -16,40 +16,72 @@ class AppLibraryScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.apps_outlined, size: 64, color: KColors.violetLight),
-                const SizedBox(height: 16),
-                Text(
-                  controller.instanceCount == 0
-                      ? 'No virtual applications yet'
-                      : '${controller.instanceCount} virtual applications',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        final apps = controller.instances;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('Apps', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            if (!controller.engine.available)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GlassCard(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, color: KColors.gold),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(controller.engine.message)),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Importing installed apps and APK files needs the virtualization engine, which is not installed in this build yet.',
-                  textAlign: TextAlign.center,
+              ),
+            if (apps.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Text(
+                    'No apps yet. Open an environment and import an installed app or an APK file.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-                const SizedBox(height: 24),
-                GradientButton(
-                  label: 'Import installed app',
-                  icon: Icons.phone_android,
-                  onPressed: () => showEngineRequired(context),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => showEngineRequired(context),
-                  icon: const Icon(Icons.folder_open_outlined),
-                  label: const Text('Import APK file'),
-                ),
-              ],
-            ),
-          ),
+              )
+            else
+              for (final app in apps)
+                Builder(builder: (context) {
+                  final env = controller.envById(app.environmentId);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: GlassCard(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+                      onTap: () async {
+                        final ok = await controller.launch(app);
+                        if (!ok && context.mounted) showMessage(context, 'Could not open ${app.name}.');
+                      },
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: KColors.forEnv(env?.icon ?? 'purple').withValues(alpha: 0.3),
+                            child: Text(app.name.isEmpty ? '?' : app.name[0].toUpperCase()),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text(env?.name ?? app.environmentId,
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.play_arrow_rounded),
+                          const SizedBox(width: 8),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+          ],
         );
       },
     );

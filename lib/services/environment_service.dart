@@ -2,12 +2,13 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
 
 import '../database/app_database.dart';
+import '../models/app_instance.dart';
 import '../models/environment.dart';
 
-/// Manages environment records and their logical storage folders (spec sections 5 and 10).
-/// This service does not run any virtual apps; that needs the native engine.
+/// Manages environment records, installed-app records and storage folders (spec sections 5, 8, 10).
 class EnvironmentService {
   static const List<String> subFolders = [
     'packages',
@@ -30,17 +31,55 @@ class EnvironmentService {
     return rows.map(Environment.fromMap).toList();
   }
 
-  Future<int> instanceCount() async {
+  Future<List<AppInstance>> allInstances() async {
     final db = await AppDatabase.instance.database;
-    final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM app_instances');
-    return (rows.first['c'] as int?) ?? 0;
+    final rows = await db.query('app_instances', orderBy: 'installed_at ASC');
+    return rows.map(AppInstance.fromMap).toList();
   }
 
-  Future<Map<String, int>> instanceCountsByEnv() async {
+  /// Records an installed app: one virtual_apps row per package, one app_instances row per environment.
+  Future<void> recordInstall({
+    required String environmentId,
+    required String packageName,
+    required String name,
+    String? version,
+    required String source,
+  }) async {
     final db = await AppDatabase.instance.database;
-    final rows = await db.rawQuery(
-        'SELECT environment_id AS e, COUNT(*) AS c FROM app_instances GROUP BY environment_id');
-    return {for (final r in rows) r['e'] as String: (r['c'] as int?) ?? 0};
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      final existing = await txn.query('virtual_apps',
+          where: 'package_name = ?', whereArgs: [packageName], limit: 1);
+      final int appId;
+      if (existing.isEmpty) {
+        appId = await txn.insert('virtual_apps', {
+          'app_name': name,
+          'package_name': packageName,
+          'original_version': version,
+          'source_type': source,
+          'created_at': now,
+        });
+      } else {
+        appId = existing.first['id'] as int;
+      }
+      await txn.delete('app_instances',
+          where: 'environment_id = ? AND package_name = ?', whereArgs: [environmentId, packageName]);
+      await txn.insert('app_instances', {
+        'environment_id': environmentId,
+        'virtual_app_id': appId,
+        'instance_name': name,
+        'package_name': packageName,
+        'version': version,
+        'installation_source': source,
+        'status': 'installed',
+        'installed_at': now,
+      });
+    });
+  }
+
+  Future<void> removeInstance(AppInstance instance) async {
+    final db = await AppDatabase.instance.database;
+    await db.delete('app_instances', where: 'id = ?', whereArgs: [instance.id]);
   }
 
   Future<Environment> create(String name, {String icon = 'purple'}) async {
@@ -91,7 +130,7 @@ class EnvironmentService {
     );
   }
 
-  /// Deletes only this environment's row (cascade) and folder. Other environments are untouched.
+  /// Deletes only this environment's rows (cascade) and folder. Other environments are untouched.
   Future<void> delete(Environment env) async {
     final db = await AppDatabase.instance.database;
     await db.delete('environments', where: 'id = ?', whereArgs: [env.id]);

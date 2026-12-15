@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../models/app_instance.dart';
 import '../models/environment.dart';
 import '../services/engine_service.dart';
 import '../services/environment_service.dart';
 
 class AppController extends ChangeNotifier {
   final EnvironmentService _envService = EnvironmentService();
-  final EngineService _engineService = EngineService();
+  final EngineService _engine = EngineService();
 
   List<Environment> environments = [];
+  List<AppInstance> instances = [];
   Map<String, int> storageByEnv = {};
   Map<String, int> appsByEnv = {};
-  int instanceCount = 0;
   EngineStatus engine = EngineStatus.unknown;
   ThemeMode themeMode = ThemeMode.dark;
   bool loading = true;
   String? error;
 
+  int get instanceCount => instances.length;
   int get totalStorage => storageByEnv.values.fold(0, (a, b) => a + b);
 
   Environment? envById(String id) {
@@ -26,20 +28,26 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
+  List<AppInstance> instancesOf(String envId) => instances.where((i) => i.environmentId == envId).toList();
+
   Future<void> load() async {
     loading = true;
     error = null;
     notifyListeners();
     try {
       environments = await _envService.list();
-      instanceCount = await _envService.instanceCount();
-      appsByEnv = await _envService.instanceCountsByEnv();
+      instances = await _envService.allInstances();
+      final counts = <String, int>{};
+      for (final i in instances) {
+        counts[i.environmentId] = (counts[i.environmentId] ?? 0) + 1;
+      }
+      appsByEnv = counts;
       final usage = <String, int>{};
       for (final env in environments) {
         usage[env.id] = await _envService.storageUsage(env);
       }
       storageByEnv = usage;
-      engine = await _engineService.status();
+      engine = await _engine.status();
     } catch (e) {
       error = e.toString();
     }
@@ -48,13 +56,23 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> refreshEngine() async {
-    engine = await _engineService.status();
+    engine = await _engine.status();
     notifyListeners();
   }
 
-  Future<void> createEnvironment(String name, {String icon = 'purple'}) async {
-    await _envService.create(name, icon: icon);
+  /// Returns an error message, or null on success.
+  Future<String?> createEnvironment(String name, {String icon = 'purple'}) async {
+    final env = await _envService.create(name, icon: icon);
+    String? problem;
+    if (engine.available) {
+      final ok = await _engine.createUser(env.userId);
+      if (!ok) {
+        await _envService.delete(env);
+        problem = 'The engine could not create this environment.';
+      }
+    }
     await load();
+    return problem;
   }
 
   Future<void> renameEnvironment(Environment env, String name) async {
@@ -68,6 +86,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> deleteEnvironment(Environment env) async {
+    if (engine.available) await _engine.deleteUser(env.userId);
     await _envService.delete(env);
     await load();
   }
@@ -83,6 +102,65 @@ class AppController extends ChangeNotifier {
     }
     await load();
   }
+
+  Future<List<HostApp>> listHostApps() => _engine.listHostApps();
+
+  Future<InstallOutcome> installHostApp(Environment env, HostApp app) async {
+    final outcome = await _engine.installHostApp(app.packageName, env.userId);
+    if (outcome.success) {
+      await _envService.recordInstall(
+        environmentId: env.id,
+        packageName: app.packageName,
+        name: app.name,
+        version: app.version,
+        source: 'host_app',
+      );
+      await load();
+    }
+    return outcome;
+  }
+
+  Future<InstallOutcome> importApk(Environment env) async {
+    final outcome = await _engine.importApk(env.userId);
+    if (outcome.success && outcome.packageName.isNotEmpty) {
+      await _envService.recordInstall(
+        environmentId: env.id,
+        packageName: outcome.packageName,
+        name: outcome.name.isEmpty ? outcome.packageName : outcome.name,
+        version: outcome.version,
+        source: 'apk_file',
+      );
+      await load();
+    }
+    return outcome;
+  }
+
+  Future<bool> launch(AppInstance instance) async {
+    final env = envById(instance.environmentId);
+    if (env == null) return false;
+    return _engine.launchApp(instance.packageName, env.userId);
+  }
+
+  Future<void> stopApp(AppInstance instance) async {
+    final env = envById(instance.environmentId);
+    if (env != null) await _engine.stopApp(instance.packageName, env.userId);
+  }
+
+  Future<void> clearAppData(AppInstance instance) async {
+    final env = envById(instance.environmentId);
+    if (env != null) await _engine.clearAppData(instance.packageName, env.userId);
+  }
+
+  Future<void> uninstallApp(AppInstance instance) async {
+    final env = envById(instance.environmentId);
+    if (env != null) await _engine.uninstallApp(instance.packageName, env.userId);
+    await _envService.removeInstance(instance);
+    await load();
+  }
+
+  Future<GmsInfo> gmsInfo(Environment env) => _engine.gmsInfo(env.userId);
+
+  Future<InstallOutcome> installGms(Environment env) => _engine.installGms(env.userId);
 
   void setThemeMode(ThemeMode mode) {
     themeMode = mode;

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/engine_service.dart';
+
 Future<String?> promptText(
   BuildContext context, {
   required String title,
@@ -16,10 +18,7 @@ Future<String?> promptText(
         controller: controller,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          hintText: hint,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        ),
+        decoration: InputDecoration(hintText: hint),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -51,8 +50,45 @@ Future<bool> confirmAction(
 
 void showEngineRequired(BuildContext context) {
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text('This needs the virtualization engine, which is not installed in this build yet.'),
+    const SnackBar(content: Text('The virtualization engine is not available on this device.')),
+  );
+}
+
+void showMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Shows a blocking progress dialog while [task] runs.
+Future<T> runWithProgress<T>(BuildContext context, String message, Future<T> Function() task) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: [
+            const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+            const SizedBox(width: 16),
+            Expanded(child: Text(message)),
+          ],
+        ),
+      ),
     ),
   );
+  try {
+    return await task();
+  } finally {
+    navigator.pop();
+  }
+}
+
+void showInstallOutcome(BuildContext context, InstallOutcome outcome, String successText) {
+  if (outcome.cancelled) return;
+  if (outcome.success) {
+    showMessage(context, successText);
+  } else {
+    showMessage(context, outcome.message.isEmpty ? 'Installation failed.' : 'Installation failed: ${outcome.message}');
+  }
 }

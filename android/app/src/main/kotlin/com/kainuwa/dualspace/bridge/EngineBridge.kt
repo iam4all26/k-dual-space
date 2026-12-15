@@ -1,0 +1,189 @@
+package com.kainuwa.dualspace.bridge
+
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.kainuwa.dualspace.MainActivity
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.concurrent.Executors
+import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.entity.pm.InstallResult
+
+/** Flutter <-> engine bridge. Channel name must match lib/services/engine_service.dart. */
+class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCallHandler {
+
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingImport: Pair<MethodChannel.Result, Int>? = null
+
+    fun register(messenger: BinaryMessenger) {
+        MethodChannel(messenger, CHANNEL).setMethodCallHandler(this)
+    }
+
+    private fun background(result: MethodChannel.Result, block: () -> Any?) {
+        executor.execute {
+            try {
+                val value = block()
+                mainHandler.post { result.success(value) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Bridge call failed", t)
+                mainHandler.post { result.error("ENGINE_ERROR", t.message ?: t.javaClass.simpleName, null) }
+            }
+        }
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        val userId = call.argument<Int>("userId") ?: 0
+        val packageName = call.argument<String>("packageName")
+        when (call.method) {
+            "getStatus" -> background(result) { status() }
+            "listHostApps" -> background(result) { listHostApps() }
+            "createUser" -> background(result) {
+                BlackBoxCore.get().createUser(userId)
+                true
+            }
+            "deleteUser" -> background(result) {
+                BlackBoxCore.get().deleteUser(userId)
+                true
+            }
+            "installHostApp" -> background(result) { installHostApp(requireNotNull(packageName), userId) }
+            "importApk" -> startApkPicker(result, userId)
+            "launchApp" -> background(result) { BlackBoxCore.get().launchApk(requireNotNull(packageName), userId) }
+            "stopApp" -> background(result) {
+                BlackBoxCore.get().stopPackage(requireNotNull(packageName), userId)
+                true
+            }
+            "clearAppData" -> background(result) {
+                BlackBoxCore.get().clearPackage(requireNotNull(packageName), userId)
+                true
+            }
+            "uninstallApp" -> background(result) {
+                BlackBoxCore.get().uninstallPackageAsUser(requireNotNull(packageName), userId)
+                true
+            }
+            "gmsInfo" -> background(result) {
+                mapOf(
+                    "supported" to BlackBoxCore.get().isSupportGms(),
+                    "installed" to BlackBoxCore.get().isInstallGms(userId),
+                )
+            }
+            "installGms" -> background(result) { resultMap(BlackBoxCore.get().installGms(userId), "Google services", null) }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun status(): Map<String, Any?> {
+        BlackBoxCore.get()
+        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+        return mapOf(
+            "ready" to true,
+            "message" to "NewBlackbox engine loaded (Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT}, $abi).",
+        )
+    }
+
+    private fun listHostApps(): List<Map<String, Any?>> {
+        val pm = activity.packageManager
+        return pm.getInstalledApplications(0)
+            .filter { it.packageName != activity.packageName }
+            .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 || (it.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 }
+            .map {
+                mapOf(
+                    "name" to it.loadLabel(pm).toString(),
+                    "packageName" to it.packageName,
+                    "version" to hostVersion(it.packageName),
+                )
+            }
+            .sortedBy { (it["name"] as String).lowercase() }
+    }
+
+    private fun hostVersion(packageName: String): String? = try {
+        activity.packageManager.getPackageInfo(packageName, 0).versionName
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun installHostApp(packageName: String, userId: Int): Map<String, Any?> {
+        val pm = activity.packageManager
+        val label = try {
+            pm.getApplicationInfo(packageName, 0).loadLabel(pm).toString()
+        } catch (_: Throwable) {
+            packageName
+        }
+        val outcome = BlackBoxCore.get().installPackageAsUser(packageName, userId)
+        return resultMap(outcome, label, hostVersion(packageName))
+    }
+
+    private fun resultMap(outcome: InstallResult, name: String, version: String?): Map<String, Any?> = mapOf(
+        "success" to outcome.success,
+        "message" to (outcome.msg ?: ""),
+        "packageName" to (outcome.packageName ?: ""),
+        "name" to name,
+        "version" to version,
+    )
+
+    private fun startApkPicker(result: MethodChannel.Result, userId: Int) {
+        if (pendingImport != null) {
+            result.error("BUSY", "An APK import is already in progress.", null)
+            return
+        }
+        pendingImport = result to userId
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf("application/vnd.android.package-archive", "application/octet-stream"),
+            )
+        }
+        @Suppress("DEPRECATION")
+        activity.startActivityForResult(intent, REQUEST_PICK_APK)
+    }
+
+    fun onApkPicked(uri: Uri?) {
+        val pending = pendingImport ?: return
+        pendingImport = null
+        if (uri == null) {
+            pending.first.success(mapOf("cancelled" to true))
+            return
+        }
+        background(pending.first) { installPickedApk(uri, pending.second) }
+    }
+
+    private fun installPickedApk(uri: Uri, userId: Int): Map<String, Any?> {
+        val dir = File(activity.cacheDir, "import").apply { mkdirs() }
+        val file = File(dir, "import_${System.currentTimeMillis()}.apk")
+        try {
+            activity.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            } ?: return mapOf("success" to false, "message" to "Could not open the selected file.")
+
+            val pm = activity.packageManager
+            val info = pm.getPackageArchiveInfo(file.absolutePath, 0)
+                ?: return mapOf("success" to false, "message" to "This file is not a valid APK.")
+            val appInfo = info.applicationInfo
+            appInfo?.sourceDir = file.absolutePath
+            appInfo?.publicSourceDir = file.absolutePath
+            val label = appInfo?.loadLabel(pm)?.toString() ?: info.packageName
+
+            val outcome = BlackBoxCore.get().installPackageAsUser(file, userId)
+            return resultMap(outcome, label, info.versionName).toMutableMap().apply {
+                if (get("packageName") == "") put("packageName", info.packageName)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    companion object {
+        const val CHANNEL = "com.kainuwa.kdual/engine"
+        const val REQUEST_PICK_APK = 4711
+        private const val TAG = "EngineBridge"
+    }
+}

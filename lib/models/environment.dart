@@ -17,6 +17,9 @@ class Environment {
   final int createdAt;
   final int updatedAt;
 
+  /// Engine user ID. env_001 maps to user 0, env_002 to user 1, and so on.
+  int get userId => (int.tryParse(id.replaceFirst('env_', '')) ?? 1) - 1;
+
   Environment copyWith({String? name, String? icon, String? status, int? updatedAt}) {
     return Environment(
       id: id,
@@ -42,7 +45,7 @@ class Environment {
   factory Environment.fromMap(Map<String, Object?> m) => Environment(
         id: m['id'] as String,
         name: m['name'] as String,
-        icon: (m['icon'] as String?) ?? 'layers',
+        icon: (m['icon'] as String?) ?? 'purple',
         status: (m['status'] as String?) ?? 'stopped',
         storagePath: m['storage_path'] as String,
         createdAt: m['created_at'] as int,

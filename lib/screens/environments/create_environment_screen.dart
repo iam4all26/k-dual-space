@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_controller.dart';
 import '../../core/theme.dart';
+import '../../widgets/dialogs.dart';
 import '../../widgets/kui.dart';
 
 class CreateEnvironmentScreen extends StatefulWidget {
@@ -33,8 +34,14 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
   Future<void> _create() async {
     if (saving) return;
     setState(() => saving = true);
-    await widget.controller.createEnvironment(nameController.text, icon: style);
-    if (mounted) Navigator.of(context).pop();
+    final problem = await widget.controller.createEnvironment(nameController.text, icon: style);
+    if (!mounted) return;
+    if (problem != null) {
+      setState(() => saving = false);
+      showMessage(context, problem);
+      return;
+    }
+    Navigator.of(context).pop();
   }
 
   @override
@@ -89,7 +96,7 @@ class _CreateEnvironmentScreenState extends State<CreateEnvironmentScreen> {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Google Play services and Android profile options will appear here once the virtualization engine is installed.',
+                      'You can install Google services into an environment from its details screen after it is created.',
                     ),
                   ),
                 ],
