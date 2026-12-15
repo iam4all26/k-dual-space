@@ -2,6 +2,7 @@ package com.kainuwa.dualspace
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.app.configuration.ClientConfiguration
@@ -31,11 +32,22 @@ class KDualApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        MainThreadWatchdog.start(currentProcessName())
         try {
             BlackBoxCore.get().doCreate()
         } catch (t: Throwable) {
             Log.e(TAG, "Engine create failed", t)
         }
+    }
+
+    private fun currentProcessName(): String = try {
+        if (Build.VERSION.SDK_INT >= 28) {
+            Application.getProcessName()
+        } else {
+            java.io.File("/proc/self/cmdline").readText().trim { it <= ' ' }
+        }
+    } catch (_: Throwable) {
+        "?"
     }
 
     companion object {
