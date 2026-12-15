@@ -84,10 +84,31 @@ class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCal
                 val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "8000", "-v", "threadtime"))
                 val level = Regex("""^\S+\s+\S+\s+\d+\s+\d+\s+[EF]\s""")
                 val topic = Regex("anr|fatal|gms|vending|account|blackbox|niunaijun|dualspace|kdual|google|AndroidRuntime|Caused by|Unable to bind|\\.\\.\\. \\d+ more", RegexOption.IGNORE_CASE)
-                proc.inputStream.bufferedReader().readLines()
-                    .filter { (level.containsMatchIn(it) && topic.containsMatchIn(it)) || it.contains("ANR in") }
+                val lines = proc.inputStream.bufferedReader().readLines()
+                    .filter { (level.containsMatchIn(it) && topic.containsMatchIn(it)) || it.contains("ANR in") || it.contains("K-Dual") }
                     .takeLast(250)
-                    .joinToString("\n") { if (it.length > 230) it.substring(0, 230) else it }
+                    .map { if (it.length > 230) it.substring(0, 230) else it }
+                // Header: what the virtual package manager reports for the Google packages in this environment.
+                val header = listOf(
+                    "com.google.android.gms",
+                    "com.google.android.gsf",
+                    "com.android.vending",
+                ).map { pkg ->
+                    try {
+                        val flags = 64 or 0x08000000
+                        val pi = BlackBoxCore.getBPackageManager().getPackageInfo(pkg, flags, userId)
+                        if (pi == null) {
+                            "ENV $pkg: not found"
+                        } else {
+                            val ai = pi.applicationInfo
+                            "ENV $pkg: splits=${ai?.splitSourceDirs?.size ?: 0} sigs=${pi.signatures?.size ?: -1} " +
+                                "signers=${pi.signingInfo?.apkContentsSigners?.size ?: -1} src=${ai?.sourceDir}"
+                        }
+                    } catch (e: Throwable) {
+                        "ENV $pkg: error ${e.javaClass.simpleName}"
+                    }
+                }
+                (header + lines).joinToString("\n")
             }
             "uninstallGms" -> background(result) { BlackBoxCore.get().uninstallGms(userId) }
             "googleCheck" -> background(result) {
