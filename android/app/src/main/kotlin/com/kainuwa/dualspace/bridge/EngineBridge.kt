@@ -108,7 +108,7 @@ class EngineBridge(private val activity: MainActivity) : MethodChannel.MethodCal
                         "ENV $pkg: error ${e.javaClass.simpleName}"
                     }
                 }
-                (header + lines).joinToString("\n")
+                (listOf("KDUAL build 3f") + header + lines).joinToString("\n")
             }
             "uninstallGms" -> background(result) { BlackBoxCore.get().uninstallGms(userId) }
             "googleCheck" -> background(result) {

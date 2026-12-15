@@ -72,6 +72,9 @@ public class PackageManagerCompat {
             String[] requestedPermissions = new String[p.requestedPermissions.size()];
             p.requestedPermissions.toArray(requestedPermissions);
             pi.requestedPermissions = requestedPermissions;
+            // K-Dual: real Android never returns the permission names without the matching flags
+            // array. Callers such as the Play Store read the flags and fail with a null array.
+            pi.requestedPermissionsFlags = new int[requestedPermissions.length];
         }
 
         if ((flags & PackageManager.GET_GIDS) != 0) {
